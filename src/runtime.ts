@@ -36,6 +36,7 @@ export class TreeSitterRuntime {
     this.initPromise = (async () => {
       await Parser.init();
       this.parser = new Parser();
+      console.log("[astrolabe] Tree-sitter Parser initialised");
     })();
 
     return this.initPromise;
@@ -70,6 +71,7 @@ export class TreeSitterRuntime {
 
     const lang = await Language.load(wasmPath);
     this.loadedLanguages.add(language);
+    console.log(`[astrolabe] Grammar loaded: ${language}`);
     return lang;
   }
 
