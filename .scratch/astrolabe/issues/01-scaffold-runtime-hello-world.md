@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## Parent
 
@@ -14,13 +14,13 @@ Includes: package.json, tsconfig.json, extension entry point (default export fac
 
 ## Acceptance criteria
 
-- [ ] `pi -e ./path/to/extension` starts without errors
-- [ ] Extension logs successful tree-sitter Parser initialisation on first tool use
-- [ ] Extension logs successful TypeScript grammar loading from vendored WASM
-- [ ] Parsing a TypeScript fixture file produces a non-null tree with a root node
-- [ ] Vitest smoke test passes: parse TS file → assert root node exists
-- [ ] No native compilation step required — pure WASM via web-tree-sitter
-- [ ] WASM grammar resolved from `resources/grammars/` via `import.meta.url`, no runtime npm resolution
+- [x] `pi -e ./path/to/extension` starts without errors
+- [x] Extension logs successful tree-sitter Parser initialisation on first tool use
+- [x] Extension logs successful TypeScript grammar loading from vendored WASM
+- [x] Parsing a TypeScript fixture file produces a non-null tree with a root node
+- [x] Vitest smoke test passes: parse TS file → assert root node exists
+- [x] No native compilation step required — pure WASM via web-tree-sitter
+- [x] WASM grammar resolved from `resources/grammars/` via `import.meta.url`, no runtime npm resolution
 
 ## Blocked by
 
