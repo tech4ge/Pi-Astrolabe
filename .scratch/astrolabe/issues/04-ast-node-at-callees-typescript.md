@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## Parent
 
@@ -18,18 +18,18 @@ Includes: node-at handler (language-agnostic), callee query definitions + enclos
 
 ## Acceptance criteria
 
-- [ ] `ast_node_at` and `ast_callees` registered as Pi tools, callable by the LLM
-- [ ] Both return `AstResult<T>` with discriminated union for success/errors
-- [ ] `ast_node_at`: returns node type, start/end positions, and ancestry chain for valid positions
-- [ ] `ast_node_at`: returns `validation-error` for out-of-bounds positions
-- [ ] `ast_node_at`: works for any grammar without language-specific code
-- [ ] `ast_callees` without `line`: returns all scopes in file with their callees
-- [ ] `ast_callees` with `line`: returns only the enclosing scope and its callees
-- [ ] `ast_callees`: identifies function calls, method calls, and constructor calls within TS scopes
-- [ ] `ast_callees`: enclosing scope types match SuPi's definitions for TS/JS/TSX
-- [ ] `unsupported-language` and `file-access-error` returned appropriately
-- [ ] Output is compact text formatted for LLM consumption
-- [ ] All vitest tests passing with real parser + real WASM grammar
+- [x] `ast_node_at` and `ast_callees` registered as Pi tools, callable by the LLM
+- [x] Both return `AstResult<T>` with discriminated union for success/errors
+- [x] `ast_node_at`: returns node type, start/end positions, and ancestry chain for valid positions
+- [x] `ast_node_at`: returns `validation-error` for out-of-bounds positions
+- [x] `ast_node_at`: works for any grammar without language-specific code
+- [x] `ast_callees` without `line`: returns all scopes in file with their callees
+- [x] `ast_callees` with `line`: returns only the enclosing scope and its callees
+- [x] `ast_callees`: identifies function calls, method calls, and constructor calls within TS scopes
+- [x] `ast_callees`: enclosing scope types match SuPi's definitions for TS/JS/TSX
+- [x] `unsupported-language` and `file-access-error` returned appropriately
+- [x] Output is compact text formatted for LLM consumption
+- [x] All vitest tests passing with real parser + real WASM grammar
 
 ## Blocked by
 
