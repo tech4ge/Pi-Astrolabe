@@ -13,3 +13,18 @@ export class UserService {
     return this.users.get(id);
   }
 }
+
+export interface Config {
+  getValue(): string;
+}
+
+export type Options = { verbose: boolean };
+
+export enum Status {
+  Active,
+  Inactive,
+}
+
+const internalHelper = () => {};
+
+export const exportedConst = 42;
