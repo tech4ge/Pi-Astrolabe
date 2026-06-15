@@ -1,4 +1,6 @@
-Status: ready-for-agent
+Status: done
+
+Note: promptSnippet + promptGuidelines were added incrementally during issues 02–04 as each tool was registered. All acceptance criteria are met.
 
 ## Parent
 

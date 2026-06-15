@@ -8,9 +8,9 @@ Status: ready-for-agent
 
 Python and Rust grammar support for all 5 tools. Vendor Python and Rust WASM grammars. Add grammar detection by file extension. Add outline queries from syms, callee queries + enclosing scope types from SuPi, and import/export queries for both languages. All 5 tools (`ast_outline`, `ast_imports`, `ast_exports`, `ast_node_at`, `ast_callees`) work for Python and Rust files exactly as they do for TypeScript.
 
-This validates the "adding a language = just adding query strings" architectural decision. If the query-based approach is sound, this slice should be straightforward — no new handler code, just new data.
+This validates the multi-grammar architecture. Phase 1 uses AST walkers (not queries), so adding a language = adding walker cases + enclosing scope types + helper data to the existing maps. No new handler code — just new data entries.
 
-Includes: vendored Python + Rust WASM grammars, grammar detection by extension, outline/import/export/callees query definitions for Python and Rust, and fixture files + vitest tests for each grammar.
+Includes: vendored Python + Rust WASM grammars, grammar detection by extension, walker additions for outline/import/export in Python and Rust, callee enclosing scope types + callee extraction for Python and Rust, and fixture files + vitest tests for each grammar.
 
 ## Acceptance criteria
 
@@ -24,7 +24,7 @@ Includes: vendored Python + Rust WASM grammars, grammar detection by extension, 
 - [ ] `ast_exports` works for Python and Rust with appropriate query definitions
 - [ ] `ast_node_at` works for Python and Rust (language-agnostic, no changes needed)
 - [ ] `ast_callees` works for Python and Rust with SuPi's callee queries + enclosing scope types
-- [ ] Adding a new language required only adding query strings to the maps — no new handler code
+- [ ] Adding a new language required only adding data entries (walker cases, scope types, imports/exports patterns) to the existing maps — no new handler code
 - [ ] All vitest tests passing with real parser + real WASM grammars
 
 ## Blocked by
