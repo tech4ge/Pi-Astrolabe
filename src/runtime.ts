@@ -14,6 +14,8 @@ export interface ParsedFile {
   rootNode: Parser.SyntaxNode;
   source: string;
   language: string;
+  /** Tree reference kept alive to prevent GC of rootNode */
+  _tree: Parser.Tree | null;
 }
 
 const EXTENSION_TO_LANGUAGE: Record<string, string> = {
@@ -121,6 +123,7 @@ export class TreeSitterRuntime {
           rootNode: tree.rootNode,
           source,
           language,
+          _tree: tree,
         },
       };
     } catch (e: unknown) {
