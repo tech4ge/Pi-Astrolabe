@@ -28,48 +28,33 @@ ast_callees →  3  fn processFile: readFileSync, JSON.parse, handleData
                 9  fn handleData: console.log
 ```
 
-## Installing as a local Pi extension
+## Installing as a Pi extension
 
-1. **Copy or symlink** this directory into your project's `.pi/extensions/`:
+From the project where you want to use Astrolabe:
 
 ```bash
-# Option A: symlink (recommended — stays in sync)
+pi install -l /path/to/astrolabe
+```
+
+That's it. Pi handles dependency installation and registers the extension automatically.
+
+`-l` installs to project settings (`.pi/settings.json`), so it's shared with your team. Omit `-l` to install globally (`~/.pi/agent/settings.json`).
+
+To try without installing:
+
+```bash
+pi -e /path/to/astrolabe
+```
+
+### Manual install (alternative)
+
+Symlink into your project's `.pi/extensions/`:
+
+```bash
 mkdir -p .pi/extensions
 ln -s /path/to/astrolabe .pi/extensions/astrolabe
-
-# Option B: copy
-mkdir -p .pi/extensions
-cp -r /path/to/astrolabe .pi/extensions/astrolabe
+cd .pi/extensions/astrolabe && npm install --production
 ```
-
-2. **Install dependencies** in the extension directory:
-
-```bash
-cd .pi/extensions/astrolabe
-npm install --production
-```
-
-3. **Start Pi** — the extension loads automatically:
-
-```bash
-pi
-```
-
-Pi discovers extensions via `.pi/extensions/*/package.json` → `pi.extensions` field. No configuration needed.
-
-## Installing as a Pi package (global)
-
-Add to any Pi project's `package.json`:
-
-```json
-{
-  "dependencies": {
-    "astrolabe": "file:/path/to/astrolabe"
-  }
-}
-```
-
-Or publish to npm and install by name.
 
 ## Supported languages
 
