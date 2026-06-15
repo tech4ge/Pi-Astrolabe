@@ -1,5 +1,4 @@
 import type { ParsedFile } from "../runtime.js";
-import type { Parser } from "web-tree-sitter";
 
 export interface NodeAtResult {
   type: string;

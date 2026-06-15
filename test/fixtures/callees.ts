@@ -7,11 +7,13 @@ export function processFile(path: string): void {
 }
 
 function handleData(data: unknown): void {
+  const map = new Map();
   console.log(data);
 }
 
 export class Store {
   private items: string[] = [];
+  private registry: Map<string, number> = new Map();
 
   add(item: string): void {
     this.items.push(item);

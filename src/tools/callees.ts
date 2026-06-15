@@ -86,8 +86,6 @@ function findScopes(
     if (scopeTypes.has(node.type)) {
       const name = extractScopeName(node);
       scopes.push({ node, name, kind: node.type });
-      // Don't recurse into scope bodies — we find them at the top level
-      // Actually we DO need to find nested scopes for the "all scopes" case
     }
     for (const child of node.children) {
       walk(child);

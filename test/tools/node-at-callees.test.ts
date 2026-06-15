@@ -91,7 +91,7 @@ describe("ast_callees", () => {
     expect(processFile.scope).toBe("processFile");
   });
 
-  it("identifies new_expression calls", async () => {
+  it("identifies method calls", async () => {
     const filePath = path.join(fixtures, "callees.ts");
     const parseResult = await runtime.parseFile(filePath);
     if (parseResult.kind !== "success") return;
@@ -102,6 +102,19 @@ describe("ast_callees", () => {
 
     const calleeNames = addScope.callees.map((c) => c.name);
     expect(calleeNames).toContain("this.items.push");
+  });
+
+  it("identifies new_expression calls", async () => {
+    const filePath = path.join(fixtures, "callees.ts");
+    const parseResult = await runtime.parseFile(filePath);
+    if (parseResult.kind !== "success") return;
+
+    // handleData has new Map()
+    const handleData = scopesByName(parseResult, "handleData");
+    if (!handleData) return;
+
+    const calleeNames = handleData.callees.map((c) => c.name);
+    expect(calleeNames).toContain("new Map");
   });
 
   it("excludes inner scope callees from parent", async () => {

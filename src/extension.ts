@@ -124,38 +124,16 @@ export default function (pi: ExtensionAPI) {
     }),
     async execute(_toolCallId, params) {
       const parseResult = await runtime.parseFile(params.file_path);
-
-      if (parseResult.kind === "unsupported-language") {
-        return {
-          content: [{ type: "text", text: `Unsupported language: ${parseResult.message}` }],
-          details: { kind: parseResult.kind },
-        };
-      }
-      if (parseResult.kind === "file-access-error") {
-        return {
-          content: [{ type: "text", text: `File access error: ${parseResult.message}` }],
-          details: { kind: parseResult.kind },
-        };
-      }
-      if (parseResult.kind === "runtime-error") {
-        return {
-          content: [{ type: "text", text: `Runtime error: ${parseResult.message}` }],
-          details: { kind: parseResult.kind },
-        };
-      }
-
-      const result = getNodeAt(parseResult.data, params.line, params.character);
-      if (!result) {
-        return {
-          content: [{ type: "text", text: "No node found at the given position (out of bounds)" }],
-          details: { kind: "validation-error", message: "Position out of bounds" },
-        };
-      }
-
-      return {
-        content: [{ type: "text", text: formatNodeAt(result) }],
-        details: { kind: "success", ...result },
-      };
+      return handleParseResult(parseResult, (data) => {
+        const result = getNodeAt(data, params.line, params.character);
+        if (!result) {
+          return {
+            text: "No node found at the given position (out of bounds)",
+            details: { kind: "validation-error", message: "Position out of bounds" },
+          };
+        }
+        return { text: formatNodeAt(result), details: { kind: "success", ...result } };
+      });
     },
   });
 
