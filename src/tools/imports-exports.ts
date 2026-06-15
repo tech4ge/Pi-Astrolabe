@@ -391,26 +391,23 @@ function extractRustExports(rootNode: Parser.SyntaxNode): ExportItem[] {
   const items: ExportItem[] = [];
 
   for (const child of rootNode.children) {
-    if (child.type === "function_item") {
-      const isPub = child.children.some((c) => c.type === "visibility_modifier");
-      const nameNode = child.childForFieldName("name");
-      if (isPub && nameNode) {
+    const isPub = child.children.some((c) => c.type === "visibility_modifier");
+    if (!isPub) continue;
+
+    const nameNode = child.childForFieldName("name");
+    if (!nameNode) continue;
+
+    switch (child.type) {
+      case "function_item":
+      case "struct_item":
+      case "enum_item":
+      case "trait_item":
+      case "type_item":
+      case "mod_item":
+      case "const_item":
+      case "static_item":
         items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
-      }
-    }
-    if (child.type === "struct_item") {
-      const isPub = child.children.some((c) => c.type === "visibility_modifier");
-      const nameNode = child.childForFieldName("name");
-      if (isPub && nameNode) {
-        items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
-      }
-    }
-    if (child.type === "enum_item") {
-      const isPub = child.children.some((c) => c.type === "visibility_modifier");
-      const nameNode = child.childForFieldName("name");
-      if (isPub && nameNode) {
-        items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
-      }
+        break;
     }
   }
 

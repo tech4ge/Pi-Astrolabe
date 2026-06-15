@@ -44,7 +44,7 @@ export default function (pi: ExtensionAPI) {
     name: "ast_outline",
     label: "AST Outline",
     description:
-      "Get a structural outline of a source file — top-level declarations, class methods with visibility, export status, and parameter names. Shows ~30 lines from a 400-line file. Supports TypeScript, JavaScript, and TSX.",
+      "Get a structural outline of a source file — top-level declarations, class methods with visibility, export status, and parameter names. Shows ~30 lines from a 400-line file. Supports TypeScript, JavaScript, TSX, Python, and Rust.",
     promptSnippet: "Get structural outline of a source file (declarations, methods, exports)",
     promptGuidelines: [
       "Use ast_outline when you need a quick overview of a file's structure without reading the entire file.",
@@ -67,7 +67,7 @@ export default function (pi: ExtensionAPI) {
     name: "ast_imports",
     label: "AST Imports",
     description:
-      "Get the import statements of a source file — module sources, imported names, import kinds (named, default, namespace, side-effect). Supports TypeScript, JavaScript, and TSX.",
+      "Get the import statements of a source file — module sources, imported names, import kinds (named, default, namespace, side-effect). Supports TypeScript, JavaScript, TSX, Python, and Rust.",
     promptSnippet: "Get import statements of a source file",
     promptGuidelines: [
       "Use ast_imports to quickly see what a file depends on without reading the whole file.",
@@ -89,7 +89,7 @@ export default function (pi: ExtensionAPI) {
     name: "ast_exports",
     label: "AST Exports",
     description:
-      "Get the export statements of a source file — exported names, export kinds (named, default, re-export), and re-export sources. Supports TypeScript, JavaScript, and TSX.",
+      "Get the export statements of a source file — exported names, export kinds (named, default, re-export), and re-export sources. Supports TypeScript, JavaScript, TSX, Python, and Rust.",
     promptSnippet: "Get export statements of a source file",
     promptGuidelines: [
       "Use ast_exports to quickly see a file's public surface without reading the whole file.",
@@ -141,7 +141,7 @@ export default function (pi: ExtensionAPI) {
     name: "ast_callees",
     label: "AST Callees",
     description:
-      "Get the function/method calls made within each scope in a source file. Without a line number, returns all scopes and their callees. With a line number, returns only the enclosing scope and its callees. Supports TypeScript, JavaScript, and TSX.",
+      "Get the function/method calls made within each scope in a source file. Without a line number, returns all scopes and their callees. With a line number, returns only the enclosing scope and its callees. Supports TypeScript, JavaScript, TSX, Python, and Rust.",
     promptSnippet: "Get function/method calls within scopes in a source file",
     promptGuidelines: [
       "Use ast_callees to understand what a function calls — useful for tracing data flow and understanding dependencies.",
