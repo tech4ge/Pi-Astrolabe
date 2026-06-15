@@ -36,6 +36,12 @@ const ENCLOSING_SCOPE_TYPES: Record<string, ReadonlySet<string>> = {
     "arrow_function",
     "function_expression",
   ]),
+  python: new Set([
+    "function_definition",
+  ]),
+  rust: new Set([
+    "function_item",
+  ]),
 };
 
 function isSupportedLanguage(lang: string): boolean {
@@ -52,20 +58,21 @@ export function getCallees(parsed: ParsedFile, line?: number): ScopeCallees[] {
   const allScopes = findScopes(rootNode, scopeTypes);
 
   if (line !== undefined) {
-    // Find the enclosing scope at the given line
-    const targetRow = line - 1; // 0-based
+    const targetRow = line - 1;
     const enclosing = findEnclosingScopeAt(allScopes, targetRow);
     if (!enclosing) return [];
+    if (isHiddenScope(enclosing)) return [];
     const callees = extractCallees(enclosing.node, scopeTypes, targetRow);
     return [toScopeCallees(enclosing, callees)];
   }
 
-  // Return all scopes with their callees
-  return allScopes.map((scope) => {
-    const scopeRow = scope.node.startPosition.row;
-    const callees = extractCallees(scope.node, scopeTypes, scopeRow);
-    return toScopeCallees(scope, callees);
-  });
+  return allScopes
+    .filter((s) => !isHiddenScope(s))
+    .map((scope) => {
+      const scopeRow = scope.node.startPosition.row;
+      const callees = extractCallees(scope.node, scopeTypes, scopeRow);
+      return toScopeCallees(scope, callees);
+    });
 }
 
 // ── Scope finding ──
@@ -149,21 +156,20 @@ function extractCallees(
   // Find inner scope ranges to exclude
   const innerScopeRanges = collectInnerScopeRanges(scopeNode, scopeTypes, anchorRow);
 
-  // Walk for call_expression and new_expression
+  // Walk for call_expression, new_expression, Python call, Rust macro_invocation
   function walkForCalls(node: Parser.SyntaxNode) {
+    // TypeScript/JS/TSX: call_expression
     if (node.type === "call_expression") {
       const funcNode = node.childForFieldName("function");
       if (funcNode) {
         const name = funcNode.text.replace(/\s+/g, "");
         const line = node.startPosition.row + 1;
 
-        // Check it's not inside an inner scope
         if (!isInInnerScope(line, innerScopeRanges) && !seen.has(name)) {
           seen.add(name);
           callees.push({ name, line });
         }
       }
-      // Don't recurse into the call's function child (we already got it)
       for (const child of node.children) {
         if (child !== funcNode && child.type !== "arguments" && child.type !== "argument_list") {
           walkForCalls(child);
@@ -172,10 +178,41 @@ function extractCallees(
       return;
     }
 
+    // TypeScript/JS/TSX: new_expression
     if (node.type === "new_expression") {
       const ctorNode = node.childForFieldName("constructor");
       if (ctorNode) {
         const name = "new " + ctorNode.text.replace(/\s+/g, "");
+        const line = node.startPosition.row + 1;
+
+        if (!isInInnerScope(line, innerScopeRanges) && !seen.has(name)) {
+          seen.add(name);
+          callees.push({ name, line });
+        }
+      }
+      return;
+    }
+
+    // Python: call
+    if (node.type === "call") {
+      const funcNode = node.childForFieldName("function");
+      if (funcNode) {
+        const name = funcNode.text.replace(/\s+/g, "");
+        const line = node.startPosition.row + 1;
+
+        if (!isInInnerScope(line, innerScopeRanges) && !seen.has(name)) {
+          seen.add(name);
+          callees.push({ name, line });
+        }
+      }
+      return;
+    }
+
+    // Rust: macro_invocation
+    if (node.type === "macro_invocation") {
+      const macroName = node.childForFieldName("macro");
+      if (macroName) {
+        const name = macroName.text.replace(/\s+/g, "");
         const line = node.startPosition.row + 1;
 
         if (!isInInnerScope(line, innerScopeRanges) && !seen.has(name)) {
@@ -229,6 +266,33 @@ function isInInnerScope(
   return innerRanges.some((r) => line >= r.startRow && line <= r.endRow);
 }
 
+// ── Scope visibility filtering ──
+
+function isHiddenScope(scope: ScopeInfo): boolean {
+  // Python: hide private methods (name starts with single _)
+  if (scope.name.startsWith("_") && !scope.name.startsWith("__")) return true;
+
+  // Rust/TS: hide non-pub/private methods (scope kind is method_definition inside a class)
+  // For Rust, visibility is checked via the node's visibility_modifier child
+  if (scope.kind === "method_definition" || scope.kind === "function_item") {
+    // Check if the node has a private accessibility_modifier (TS) or no visibility_modifier (Rust)
+    const visibility = scope.node.children.find((c) =>
+      c.type === "accessibility_modifier" || c.type === "visibility_modifier"
+    );
+    if (visibility) {
+      // TS: private modifier
+      if (visibility.text === "private") return true;
+    } else {
+      // No visibility modifier — in Rust, missing pub means private if it's inside impl
+      if (scope.kind === "function_item" && scope.node.parent?.type === "declaration_list") {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 // ── Formatting ──
 
 export function formatCallees(scopes: ScopeCallees[]): string {
@@ -237,6 +301,8 @@ export function formatCallees(scopes: ScopeCallees[]): string {
     method_definition: "method",
     arrow_function: "fn",
     function_expression: "fn",
+    function_definition: "fn",
+    function_item: "fn",
   };
 
   return scopes

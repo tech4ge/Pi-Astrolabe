@@ -159,7 +159,7 @@ describe("import/export formatting", () => {
     const fakeParsed = {
       rootNode: {} as any,
       source: "code",
-      language: "python",
+      language: "haskell",
     };
 
     expect(getImports(fakeParsed)).toEqual([]);

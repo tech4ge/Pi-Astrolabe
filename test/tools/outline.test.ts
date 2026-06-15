@@ -196,7 +196,7 @@ describe("ast_outline", () => {
     const fakeParsed = {
       rootNode: {} as any,
       source: "code",
-      language: "python",
+      language: "haskell",
     };
 
     const items = getOutline(fakeParsed);

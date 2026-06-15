@@ -20,16 +20,20 @@ export interface ExportItem {
 // ── Extraction ──
 
 function isSupportedLanguage(lang: string): boolean {
-  return lang === "typescript" || lang === "tsx" || lang === "javascript";
+  return lang === "typescript" || lang === "tsx" || lang === "javascript" || lang === "python" || lang === "rust";
 }
 
 export function getImports(parsed: ParsedFile): ImportItem[] {
   if (!isSupportedLanguage(parsed.language)) return [];
+  if (parsed.language === "python") return extractPythonImports(parsed.rootNode);
+  if (parsed.language === "rust") return extractRustImports(parsed.rootNode);
   return extractImports(parsed.rootNode);
 }
 
 export function getExports(parsed: ParsedFile): ExportItem[] {
   if (!isSupportedLanguage(parsed.language)) return [];
+  if (parsed.language === "python") return extractPythonExports(parsed.rootNode);
+  if (parsed.language === "rust") return extractRustExports(parsed.rootNode);
   return extractExports(parsed.rootNode);
 }
 
@@ -201,6 +205,215 @@ function extractExportSpecifiers(
       items.push({ name, kind, ...(source ? { source } : {}), line });
     }
   }
+  return items;
+}
+
+// ── Python imports/exports ──
+
+function extractPythonImports(rootNode: Parser.SyntaxNode): ImportItem[] {
+  const items: ImportItem[] = [];
+
+  for (const child of rootNode.children) {
+    if (child.type === "import_statement") {
+      // import os, import os, sys
+      const names: string[] = [];
+      const dottedNames = child.children.filter((c) => c.type === "dotted_name" || c.type === "aliased_import");
+      const plainIds = child.children.filter((c) => c.type === "identifier");
+
+      for (const dn of dottedNames) {
+        if (dn.type === "aliased_import") {
+          const alias = dn.children.find((c) => c.type === "identifier");
+          names.push(alias?.text ?? dn.text);
+        } else {
+          names.push(dn.text);
+        }
+      }
+      for (const id of plainIds) {
+        names.push(id.text);
+      }
+
+      if (names.length > 0) {
+        items.push({ source: names[0], names, kind: "namespace", line: child.startPosition.row + 1 });
+      }
+    }
+
+    if (child.type === "import_from_statement") {
+      // from dataclasses import dataclass
+      const moduleNode = child.children.find((c) => c.type === "dotted_name" || (c.type === "identifier" && child.children.indexOf(c) > 0));
+      // The module name is the first dotted_name or identifier after 'from'
+      const source = moduleNode?.text ?? "";
+
+      const names: string[] = [];
+      const nameNodes = child.children.filter((c) =>
+        c.type === "identifier" || c.type === "dotted_name" || c.type === "aliased_import"
+      );
+      // Skip the module name (first one)
+      for (let i = 1; i < nameNodes.length; i++) {
+        const n = nameNodes[i];
+        if (n.type === "aliased_import") {
+          const alias = n.children.find((c) => c.type === "identifier");
+          names.push(alias?.text ?? n.text);
+        } else {
+          names.push(n.text);
+        }
+      }
+
+      items.push({ source, names, kind: "named", line: child.startPosition.row + 1 });
+    }
+  }
+
+  return items;
+}
+
+function extractPythonExports(rootNode: Parser.SyntaxNode): ExportItem[] {
+  // Python has no explicit exports — all top-level names are public
+  // Return top-level function and class names as named exports
+  const items: ExportItem[] = [];
+
+  for (const child of rootNode.children) {
+    if (child.type === "function_definition") {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
+      }
+    }
+    if (child.type === "class_definition") {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
+      }
+    }
+    if (child.type === "decorated_definition") {
+      const def = child.children.find((c) =>
+        ["function_definition", "class_definition"].includes(c.type)
+      );
+      if (def) {
+        const nameNode = def.childForFieldName("name");
+        if (nameNode) {
+          items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
+        }
+      }
+    }
+  }
+
+  return items;
+}
+
+// ── Rust imports/exports ──
+
+function extractRustImports(rootNode: Parser.SyntaxNode): ImportItem[] {
+  const items: ImportItem[] = [];
+
+  for (const child of rootNode.children) {
+    if (child.type === "use_declaration") {
+      const line = child.startPosition.row + 1;
+
+      // Find the argument (everything between 'use' and ';')
+      const arg = child.children.find((c) =>
+        c.type !== ";" && c.type !== "use"
+      );
+      if (!arg) continue;
+
+      if (arg.type === "scoped_use_list") {
+        // use foo::bar::{Baz, Qux}
+        const scope = extractRustUseScope(arg);
+        const names = extractRustUseNames(arg);
+        items.push({ source: scope, names, kind: "named", line });
+      } else if (arg.type === "scoped_identifier") {
+        // use std::collections::HashMap — extract path and leaf name
+        const fullPath = arg.text;
+        const parts = fullPath.split("::");
+        const leafName = parts[parts.length - 1];
+        const source = parts.slice(0, -1).join("::");
+        items.push({ source, names: [leafName], kind: "named", line });
+      } else if (arg.type === "identifier") {
+        // use foo
+        items.push({ source: arg.text, names: [arg.text], kind: "named", line });
+      } else if (arg.type === "use_list") {
+        // use {foo, bar}
+        const names = extractRustUseNamesFromList(arg);
+        items.push({ source: "", names, kind: "named", line });
+      }
+    }
+  }
+
+  return items;
+}
+
+function extractRustUseScope(node: Parser.SyntaxNode): string {
+  // Walk up to find the path prefix before the use_list
+  const parts: string[] = [];
+  for (const child of node.children) {
+    if (child.type === "::" || child.type === "scoped_identifier" || child.type === "identifier") {
+      if (child.type !== "use_list" && child.type !== "::") {
+        parts.push(child.text);
+      }
+    }
+  }
+  // For scoped_use_list, the prefix is in the scoped_identifier before the ::
+  const scopedId = node.children.find((c) => c.type === "scoped_identifier");
+  if (scopedId) {
+    return scopedId.text;
+  }
+  const firstId = node.children.find((c) => c.type === "identifier");
+  return firstId?.text ?? (parts.join("::") || "");
+}
+
+function extractRustUseNames(node: Parser.SyntaxNode): string[] {
+  const names: string[] = [];
+  const useList = node.children.find((c) => c.type === "use_list");
+  if (!useList) return names;
+  return extractRustUseNamesFromList(useList);
+}
+
+function extractRustUseNamesFromList(useList: Parser.SyntaxNode): string[] {
+  const names: string[] = [];
+  for (const child of useList.children) {
+    if (child.type === "identifier") {
+      names.push(child.text);
+    }
+    if (child.type === "scoped_identifier") {
+      names.push(child.text.split("::").pop() ?? child.text);
+    }
+    if (child.type === "use_as_clause") {
+      const alias = child.children.find((c) => c.type === "identifier");
+      // Last identifier is the alias
+      const ids = child.children.filter((c) => c.type === "identifier");
+      if (ids.length > 1) names.push(ids[ids.length - 1].text);
+      else if (ids[0]) names.push(ids[0].text);
+    }
+  }
+  return names;
+}
+
+function extractRustExports(rootNode: Parser.SyntaxNode): ExportItem[] {
+  // Rust uses `pub` — collect pub items
+  const items: ExportItem[] = [];
+
+  for (const child of rootNode.children) {
+    if (child.type === "function_item") {
+      const isPub = child.children.some((c) => c.type === "visibility_modifier");
+      const nameNode = child.childForFieldName("name");
+      if (isPub && nameNode) {
+        items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
+      }
+    }
+    if (child.type === "struct_item") {
+      const isPub = child.children.some((c) => c.type === "visibility_modifier");
+      const nameNode = child.childForFieldName("name");
+      if (isPub && nameNode) {
+        items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
+      }
+    }
+    if (child.type === "enum_item") {
+      const isPub = child.children.some((c) => c.type === "visibility_modifier");
+      const nameNode = child.childForFieldName("name");
+      if (isPub && nameNode) {
+        items.push({ name: nameNode.text, kind: "named", line: nameNode.startPosition.row + 1 });
+      }
+    }
+  }
+
   return items;
 }
 

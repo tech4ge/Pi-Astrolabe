@@ -147,7 +147,7 @@ describe("ast_callees", () => {
     const fakeParsed = {
       rootNode: {} as any,
       source: "code",
-      language: "python",
+      language: "haskell",
     };
     expect(getCallees(fakeParsed)).toEqual([]);
   });

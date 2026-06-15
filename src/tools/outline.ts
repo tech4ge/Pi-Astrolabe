@@ -21,11 +21,16 @@ export interface OutlineItem {
 export function getOutline(parsed: ParsedFile): OutlineItem[] {
   const { rootNode, language: lang } = parsed;
 
-  if (lang !== "typescript" && lang !== "tsx" && lang !== "javascript") {
-    return [];
+  if (lang === "typescript" || lang === "tsx" || lang === "javascript") {
+    return extractOutline(rootNode);
   }
-
-  return extractOutline(rootNode);
+  if (lang === "python") {
+    return extractPythonOutline(rootNode);
+  }
+  if (lang === "rust") {
+    return extractRustOutline(rootNode);
+  }
+  return [];
 }
 
 function extractOutline(rootNode: Parser.SyntaxNode): OutlineItem[] {
@@ -210,6 +215,259 @@ function extractParamNames(node: Parser.SyntaxNode): string[] {
   return names;
 }
 
+// ── Python outline ──
+
+function extractPythonOutline(rootNode: Parser.SyntaxNode): OutlineItem[] {
+  const items: OutlineItem[] = [];
+
+  for (const child of rootNode.children) {
+    // decorated_definition wraps the actual definition
+    if (child.type === "decorated_definition") {
+      const def = child.children.find((c) =>
+        ["function_definition", "class_definition"].includes(c.type)
+      );
+      if (def) {
+        const item = extractPythonDefinition(def);
+        if (item) items.push(item);
+      }
+      continue;
+    }
+
+    const item = extractPythonDefinition(child);
+    if (item) items.push(item);
+  }
+
+  return items;
+}
+
+function extractPythonDefinition(node: Parser.SyntaxNode): OutlineItem | null {
+  if (node.type === "function_definition") {
+    return extractPythonFunction(node);
+  }
+  if (node.type === "class_definition") {
+    return extractPythonClass(node);
+  }
+  return null;
+}
+
+function extractPythonFunction(node: Parser.SyntaxNode): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+  const params = extractPythonParamNames(node);
+  return { name: nameNode.text, kind: "function", line: nameNode.startPosition.row + 1, export: true, params };
+}
+
+function extractPythonClass(node: Parser.SyntaxNode): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+  const children = extractPythonClassMembers(node);
+  return { name: nameNode.text, kind: "class", line: nameNode.startPosition.row + 1, export: true, children };
+}
+
+function extractPythonClassMembers(classNode: Parser.SyntaxNode): OutlineItem[] {
+  const body = classNode.childForFieldName("body");
+  if (!body) return [];
+
+  const members: OutlineItem[] = [];
+  for (const child of body.children) {
+    // Handle decorated methods
+    if (child.type === "decorated_definition") {
+      const def = child.children.find((c) => c.type === "function_definition");
+      if (def) {
+        const item = extractPythonMethod(def);
+        if (item) members.push(item);
+      }
+      continue;
+    }
+    if (child.type === "function_definition") {
+      const item = extractPythonMethod(child);
+      if (item) members.push(item);
+    }
+  }
+  return members;
+}
+
+function extractPythonMethod(node: Parser.SyntaxNode): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+
+  // Hide private methods (name starts with _)
+  if (nameNode.text.startsWith("_") && !nameNode.text.startsWith("__")) return null;
+
+  const params = extractPythonParamNames(node);
+  return { name: nameNode.text, kind: "method", line: nameNode.startPosition.row + 1, export: false, params };
+}
+
+function extractPythonParamNames(node: Parser.SyntaxNode): string[] {
+  const paramsNode = node.childForFieldName("parameters");
+  if (!paramsNode) return [];
+
+  const names: string[] = [];
+  for (const child of paramsNode.children) {
+    if (child.type === "identifier") {
+      // Skip 'self' and 'cls'
+      if (child.text === "self" || child.text === "cls") continue;
+      names.push(child.text);
+    }
+    if (child.type === "typed_parameter") {
+      // name field doesn't work for typed_parameter — walk children
+      const id = child.children.find((c) => c.type === "identifier");
+      if (id) names.push(id.text);
+    }
+    if (child.type === "default_parameter") {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        names.push(nameNode.text);
+      } else {
+        const id = child.children.find((c) => c.type === "identifier");
+        if (id) names.push(id.text);
+      }
+    }
+    if (child.type === "list_splat_pattern" || child.type === "dictionary_splat_pattern") {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) names.push(nameNode.text);
+    }
+  }
+  return names;
+}
+
+// ── Rust outline ──
+
+function extractRustOutline(rootNode: Parser.SyntaxNode): OutlineItem[] {
+  const items: OutlineItem[] = [];
+  const implMethods = new Map<string, OutlineItem[]>(); // struct name → methods
+
+  // First pass: collect impl methods by type name
+  for (const child of rootNode.children) {
+    if (child.type === "impl_item") {
+      const nameNode = child.childForFieldName("type");
+      if (!nameNode) continue;
+      const body = child.childForFieldName("body");
+      if (!body) continue;
+
+      const methods: OutlineItem[] = [];
+      for (const fn of body.children) {
+        if (fn.type === "function_item") {
+          const isPub = hasPubModifier(fn);
+          if (!isPub) continue;
+          const method = extractRustFunction(fn, isPub);
+          if (method) {
+            method.kind = "method";
+            methods.push(method);
+          }
+        }
+      }
+      if (methods.length > 0) {
+        implMethods.set(nameNode.text, methods);
+      }
+    }
+  }
+
+  // Second pass: extract top-level items, merging impl methods into structs
+  for (const child of rootNode.children) {
+    if (child.type === "impl_item") continue; // already handled
+    const item = extractRustItem(child);
+    if (item) {
+      // Merge impl methods into matching struct
+      if (item.children && implMethods.has(item.name)) {
+        item.children.push(...(implMethods.get(item.name) ?? []));
+      } else if (!item.children && implMethods.has(item.name)) {
+        item.children = implMethods.get(item.name);
+      }
+      items.push(item);
+    }
+  }
+
+  return items;
+}
+
+function extractRustItem(node: Parser.SyntaxNode): OutlineItem | null {
+  const isPub = hasPubModifier(node);
+
+  switch (node.type) {
+    case "function_item":
+      return extractRustFunction(node, isPub);
+    case "struct_item":
+      return extractRustStruct(node, isPub);
+    case "enum_item":
+      return extractRustEnum(node, isPub);
+    case "trait_item":
+      return extractRustTrait(node, isPub);
+    case "type_item":
+      return extractRustTypeAlias(node, isPub);
+    case "mod_item":
+      return extractRustMod(node, isPub);
+    default:
+      return null;
+  }
+}
+
+function hasPubModifier(node: Parser.SyntaxNode): boolean {
+  return node.children.some((c) => c.type === "visibility_modifier" && c.text.startsWith("pub"));
+}
+
+function extractRustFunction(node: Parser.SyntaxNode, isPub: boolean): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+  const params = extractRustParamNames(node);
+  return { name: nameNode.text, kind: "function", line: nameNode.startPosition.row + 1, export: isPub, params };
+}
+
+function extractRustStruct(node: Parser.SyntaxNode, isPub: boolean): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+  // Methods are in impl blocks, not directly in struct body
+  return { name: nameNode.text, kind: "struct", line: nameNode.startPosition.row + 1, export: isPub, children: [] };
+}
+
+function extractRustEnum(node: Parser.SyntaxNode, isPub: boolean): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+  return { name: nameNode.text, kind: "enum", line: nameNode.startPosition.row + 1, export: isPub };
+}
+
+function extractRustTrait(node: Parser.SyntaxNode, isPub: boolean): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+  return { name: nameNode.text, kind: "trait", line: nameNode.startPosition.row + 1, export: isPub };
+}
+
+function extractRustTypeAlias(node: Parser.SyntaxNode, isPub: boolean): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+  return { name: nameNode.text, kind: "type", line: nameNode.startPosition.row + 1, export: isPub };
+}
+
+function extractRustMod(node: Parser.SyntaxNode, isPub: boolean): OutlineItem | null {
+  const nameNode = node.childForFieldName("name");
+  if (!nameNode) return null;
+  return { name: nameNode.text, kind: "module", line: nameNode.startPosition.row + 1, export: isPub };
+}
+
+function extractRustParamNames(node: Parser.SyntaxNode): string[] {
+  const paramsNode = node.childForFieldName("parameters");
+  if (!paramsNode) return [];
+
+  const names: string[] = [];
+  for (const child of paramsNode.children) {
+    if (child.type === "parameter") {
+      const pattern = child.childForFieldName("pattern");
+      if (pattern) {
+        names.push(pattern.text);
+      } else {
+        // Fallback: first identifier child
+        const id = child.children.find((c) => c.type === "identifier");
+        if (id) names.push(id.text);
+      }
+    }
+    if (child.type === "self_parameter") {
+      const name = child.text.replace(/&?/, "").replace(/mut /, "");
+      names.push(name.startsWith("self") ? "self" : name);
+    }
+  }
+  return names;
+}
+
 // ── Formatting ──
 
 const KIND_ABBR: Record<string, string> = {
@@ -222,6 +480,10 @@ const KIND_ABBR: Record<string, string> = {
   variable: "const",
   field: "field",
   property: "prop",
+  struct: "struct",
+  trait: "trait",
+  module: "mod",
+  impl: "impl",
 };
 
 export function formatOutline(items: OutlineItem[], indent: number = 0): string {
