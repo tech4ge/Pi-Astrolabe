@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## Parent
 
@@ -14,18 +14,18 @@ Includes: vendored Python + Rust WASM grammars, grammar detection by extension, 
 
 ## Acceptance criteria
 
-- [ ] Python WASM grammar loads lazily on first `.py` file parse
-- [ ] Rust WASM grammar loads lazily on first `.rs` file parse
-- [ ] Grammar detection maps `.py` → Python, `.rs` → Rust, `.ts`/`.tsx`/`.js` → TypeScript
-- [ ] `ast_outline` works for Python: extracts functions, classes, methods (with decorator awareness)
-- [ ] `ast_outline` works for Rust: extracts functions, structs, enums, traits, type aliases, mod items, impl methods
-- [ ] `ast_imports` works for Python: extracts `import` and `from...import` statements
-- [ ] `ast_imports` works for Rust: extracts `use` declarations
-- [ ] `ast_exports` works for Python and Rust with appropriate query definitions
-- [ ] `ast_node_at` works for Python and Rust (language-agnostic, no changes needed)
-- [ ] `ast_callees` works for Python and Rust with SuPi's callee queries + enclosing scope types
-- [ ] Adding a new language required only adding data entries (walker cases, scope types, imports/exports patterns) to the existing maps — no new handler code
-- [ ] All vitest tests passing with real parser + real WASM grammars
+- [x] Python WASM grammar loads lazily on first `.py` file parse
+- [x] Rust WASM grammar loads lazily on first `.rs` file parse
+- [x] Grammar detection maps `.py` → Python, `.rs` → Rust, `.ts`/`.tsx`/`.js` → TypeScript
+- [x] `ast_outline` works for Python: extracts functions, classes, methods (with decorator awareness)
+- [x] `ast_outline` works for Rust: extracts functions, structs, enums, traits, type aliases, mod items, impl methods
+- [x] `ast_imports` works for Python: extracts `import` and `from...import` statements
+- [x] `ast_imports` works for Rust: extracts `use` declarations
+- [x] `ast_exports` works for Python and Rust with appropriate query definitions
+- [x] `ast_node_at` works for Python and Rust (language-agnostic, no changes needed)
+- [x] `ast_callees` works for Python and Rust with SuPi's callee queries + enclosing scope types
+- [x] Adding a new language required only adding data entries (walker cases, scope types, imports/exports patterns) to the existing maps — no new handler code
+- [x] All vitest tests passing with real parser + real WASM grammars
 
 ## Blocked by
 
