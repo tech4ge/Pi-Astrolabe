@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## Parent
 
@@ -14,22 +14,22 @@ Includes: `AstResult<T>` type definition, outline query definitions for TS/JS/TS
 
 ## Acceptance criteria
 
-- [ ] `ast_outline` registered as a Pi tool, callable by the LLM
-- [ ] Returns `AstResult<OutlineItem[]>` with discriminated union for success/errors
-- [ ] TypeScript fixtures: extracts classes, functions, interfaces, types, enums with correct names and line numbers
-- [ ] JS fixture: extracts functions, classes, arrow-function variables
-- [ ] TSX fixture: extracts React components and hooks
-- [ ] Class methods shown with visibility (public/private/protected)
-- [ ] Export status shown on each declaration
-- [ ] Parameter names shown (no types)
-- [ ] Constructors hidden from output
-- [ ] Private fields hidden from output
-- [ ] Non-exported consts hidden from output
-- [ ] Imports hidden from output (that's `ast_imports`)
-- [ ] `unsupported-language` returned for non-TS/JS/TSX files
-- [ ] `file-access-error` returned for missing/unreadable files
-- [ ] Output is compact text formatted for LLM consumption
-- [ ] All vitest tests passing with real parser + real WASM grammar
+- [x] `ast_outline` registered as a Pi tool, callable by the LLM
+- [x] Returns `AstResult<OutlineItem[]>` with discriminated union for success/errors
+- [x] TypeScript fixtures: extracts classes, functions, interfaces, types, enums with correct names and line numbers
+- [x] JS fixture: extracts functions, classes, arrow-function variables
+- [x] TSX fixture: extracts React components and hooks
+- [x] Class methods shown with visibility (public/private/protected)
+- [x] Export status shown on each declaration
+- [x] Parameter names shown (no types)
+- [x] Constructors hidden from output
+- [x] Private fields hidden from output
+- [x] Non-exported consts hidden from output
+- [x] Imports hidden from output (that's `ast_imports`)
+- [x] `unsupported-language` returned for non-TS/JS/TSX files
+- [x] `file-access-error` returned for missing/unreadable files
+- [x] Output is compact text formatted for LLM consumption
+- [x] All vitest tests passing with real parser + real WASM grammar
 
 ## Blocked by
 
