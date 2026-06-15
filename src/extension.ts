@@ -45,11 +45,11 @@ export default function (pi: ExtensionAPI) {
     label: "AST Outline",
     description:
       "Get a structural outline of a source file — top-level declarations, class methods with visibility, export status, and parameter names. Shows ~30 lines from a 400-line file. Supports TypeScript, JavaScript, TSX, Python, and Rust.",
-    promptSnippet: "Get structural outline of a source file (declarations, methods, exports)",
+    promptSnippet: "Get structural outline of a source file (~5 lines vs ~400 reading a file)",
     promptGuidelines: [
-      "Use ast_outline when you need a quick overview of a file's structure without reading the entire file.",
-      "ast_outline is more efficient than reading the whole file when you only need to see what declarations exist.",
-      "ast_outline hides implementation details — use read or ast_node_at for deeper inspection.",
+      "Prefer ast_outline over reading an entire file when you only need to see what declarations, classes, and functions exist.",
+      "ast_outline saves ~90% tokens vs reading the full file — use it for orientation before deciding what to inspect deeper.",
+      "Use ast_outline first, then read or ast_node_at only for specific sections you need to understand in detail.",
     ],
     parameters: Type.Object({
       file_path: Type.String({ description: "Absolute path to the source file" }),
@@ -70,8 +70,8 @@ export default function (pi: ExtensionAPI) {
       "Get the import statements of a source file — module sources, imported names, import kinds (named, default, namespace, side-effect). Supports TypeScript, JavaScript, TSX, Python, and Rust.",
     promptSnippet: "Get import statements of a source file",
     promptGuidelines: [
-      "Use ast_imports to quickly see what a file depends on without reading the whole file.",
-      "ast_imports is useful for understanding a file's dependencies and module graph.",
+      "Prefer ast_imports over reading or grepping a file to find its dependencies.",
+      "ast_imports gives you the full import list in one call — much cheaper than scanning the file yourself.",
     ],
     parameters: Type.Object({
       file_path: Type.String({ description: "Absolute path to the source file" }),
@@ -92,8 +92,8 @@ export default function (pi: ExtensionAPI) {
       "Get the export statements of a source file — exported names, export kinds (named, default, re-export), and re-export sources. Supports TypeScript, JavaScript, TSX, Python, and Rust.",
     promptSnippet: "Get export statements of a source file",
     promptGuidelines: [
-      "Use ast_exports to quickly see a file's public surface without reading the whole file.",
-      "ast_exports is useful for understanding what a module exposes to consumers.",
+      "Prefer ast_exports over reading a file to find its public surface.",
+      "ast_imports + ast_exports together show the full module boundary — what goes in and what comes out.",
     ],
     parameters: Type.Object({
       file_path: Type.String({ description: "Absolute path to the source file" }),
@@ -112,10 +112,10 @@ export default function (pi: ExtensionAPI) {
     label: "AST Node At Position",
     description:
       "Get the syntax node at a specific line and character position in a source file. Returns the node type, text, and its ancestry chain (parent to root). Works for any supported grammar.",
-    promptSnippet: "Get syntax node at a specific position in a source file",
+    promptSnippet: "Get the AST node at a line:character position",
     promptGuidelines: [
-      "Use ast_node_at when you need to understand what AST node exists at a particular position — useful for debugging parse errors or understanding tree structure.",
-      "ast_node_at is language-agnostic — it works for any grammar that tree-sitter supports.",
+      "Use ast_node_at to inspect what sits at a specific position — useful for understanding parse structure, verifying symbol locations, or debugging why a pattern wasn't found.",
+      "ast_node_at shows the ancestry chain (node → parent → root), helping you understand structural context without reading the file.",
     ],
     parameters: Type.Object({
       file_path: Type.String({ description: "Absolute path to the source file" }),
@@ -142,11 +142,11 @@ export default function (pi: ExtensionAPI) {
     label: "AST Callees",
     description:
       "Get the function/method calls made within each scope in a source file. Without a line number, returns all scopes and their callees. With a line number, returns only the enclosing scope and its callees. Supports TypeScript, JavaScript, TSX, Python, and Rust.",
-    promptSnippet: "Get function/method calls within scopes in a source file",
+    promptSnippet: "Get function/method calls within each scope in a source file",
     promptGuidelines: [
-      "Use ast_callees to understand what a function calls — useful for tracing data flow and understanding dependencies.",
-      "ast_callees without line returns all scopes; with line, narrows to the enclosing scope.",
-      "ast_callees excludes calls from nested functions — only direct calls in each scope are shown.",
+      "Prefer ast_callees over grepping for function calls — it gives structured per-scope call lists with deduplication.",
+      "Use ast_callees to trace data flow: what does this function call? What calls does this scope make?",
+      "ast_callees without line returns all scopes; with line, narrows to the enclosing scope only.",
     ],
     parameters: Type.Object({
       file_path: Type.String({ description: "Absolute path to the source file" }),
