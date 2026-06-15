@@ -1,5 +1,4 @@
 import type { ParsedFile } from "../runtime.js";
-import type { Language } from "web-tree-sitter";
 import type { Parser } from "web-tree-sitter";
 
 export interface OutlineItem {
@@ -12,49 +11,24 @@ export interface OutlineItem {
   children?: OutlineItem[];
 }
 
-interface RawMatch {
-  nameNode: Parser.SyntaxNode;
-  defNode: Parser.SyntaxNode;
-  kind: string;
-}
-
-// ── Query strings (from syms, adapted for web-tree-sitter) ──
-
-const TYPESCRIPT_OUTLINE_QUERIES: { queryStr: string; kind: string }[] = [
-  // Export queries MUST come before bare queries — dedup prefers first match
-  { queryStr: "(export_statement (function_declaration name: (identifier) @name)) @def", kind: "function" },
-  { queryStr: "(export_statement (class_declaration name: (type_identifier) @name)) @def", kind: "class" },
-  { queryStr: "(export_statement (interface_declaration name: (type_identifier) @name)) @def", kind: "interface" },
-  { queryStr: "(export_statement (type_alias_declaration name: (type_identifier) @name)) @def", kind: "type" },
-  { queryStr: "(export_statement (enum_declaration name: (identifier) @name)) @def", kind: "enum" },
-  { queryStr: "(export_statement (lexical_declaration (variable_declarator name: (identifier) @name value: (arrow_function) @_val))) @def", kind: "function" },
-  // Bare declarations
-  { queryStr: "(function_declaration name: (identifier) @name) @def", kind: "function" },
-  { queryStr: "(class_declaration name: (type_identifier) @name) @def", kind: "class" },
-  { queryStr: "(interface_declaration name: (type_identifier) @name) @def", kind: "interface" },
-  { queryStr: "(type_alias_declaration name: (type_identifier) @name) @def", kind: "type" },
-  { queryStr: "(enum_declaration name: (identifier) @name) @def", kind: "enum" },
-  { queryStr: "(method_definition name: (property_identifier) @name) @def", kind: "method" },
-  { queryStr: "(lexical_declaration (variable_declarator name: (identifier) @name value: (arrow_function) @_val)) @def", kind: "function" },
-];
-
 // ── Extraction ──
+//
+// Phase 1 uses AST walking. Tree-sitter queries require the Language object
+// (for Query construction) which isn't propagated through ParsedFile yet.
+// When Language propagation is added, queries will replace this walker,
+// making language addition a config-only change (ADR-001).
 
 export function getOutline(parsed: ParsedFile): OutlineItem[] {
   const { rootNode, language: lang } = parsed;
 
-  // Only TS/TSX/JS supported
   if (lang !== "typescript" && lang !== "tsx" && lang !== "javascript") {
     return [];
   }
 
-  // We need the Language object to create a Query — but ParsedFile doesn't carry it.
-  // For now, re-derive matches by walking the AST directly.
-  // Query support will be added when we refactor to pass the Language object through.
-  return extractOutline(rootNode, parsed.source);
+  return extractOutline(rootNode);
 }
 
-function extractOutline(rootNode: Parser.SyntaxNode, _source: string): OutlineItem[] {
+function extractOutline(rootNode: Parser.SyntaxNode): OutlineItem[] {
   const items: OutlineItem[] = [];
   const seen = new Set<number>(); // dedup by start position
 

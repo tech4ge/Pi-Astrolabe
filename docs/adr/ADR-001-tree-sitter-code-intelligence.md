@@ -84,7 +84,9 @@ The LLM always gets clear, actionable feedback instead of a stack trace.
 
 ## Query-based multi-grammar approach (from syms)
 
-Instead of per-language AST walkers with switch statements (SuPi's approach), use tree-sitter queries to extract symbols. Each grammar maps to a set of query strings — one per symbol kind (function, class, method, etc.). The query engine handles tree traversal; tools just read the `@name` captures. Adding a new language is just adding query strings, not writing a new AST walker.
+The long-term architecture uses tree-sitter queries to extract symbols. Each grammar maps to query strings — one per symbol kind. Adding a language is just adding query strings, not writing a new AST walker. This matches the [syms](https://github.com/saifulapm/syms) approach: per-grammar query definitions compiled once, executed against any tree.
+
+**Phase 1 uses AST walking** as a stepping stone. Queries require the `Language` object (for `Query` construction) which isn't yet propagated through `ParsedFile`. When `Language` propagation is added, queries replace the walker and adding a language becomes config-only. This is tracked as a future refactor.
 
 Outline query definitions sourced from [syms](https://github.com/saifulapm/syms) (MIT). Callee queries and enclosing scope types from [SuPi](https://github.com/mrclrchtr/supi) (MIT — a curated Pi extension stack by @mrclrchtr that integrates tree-sitter and LSP for code intelligence). Import/export queries written for all 4 grammars (JS/TS: `import_statement`/`export_statement`, Python: `import_statement`/`import_from_statement`, Rust: `use_declaration`).
 
