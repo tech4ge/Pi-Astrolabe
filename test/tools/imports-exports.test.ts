@@ -154,4 +154,15 @@ describe("import/export formatting", () => {
     expect(text).toContain("default Handler");
     expect(text).toContain("re-export readFileSync from 'node:fs'");
   });
+
+  it("returns empty arrays for unsupported languages", () => {
+    const fakeParsed = {
+      rootNode: {} as any,
+      source: "code",
+      language: "python",
+    };
+
+    expect(getImports(fakeParsed)).toEqual([]);
+    expect(getExports(fakeParsed)).toEqual([]);
+  });
 });

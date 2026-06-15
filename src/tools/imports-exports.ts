@@ -244,10 +244,6 @@ function stripQuotes(text: string): string {
   return text.replace(/^["']|["']$/g, "");
 }
 
-function findIdentifier(node: Parser.SyntaxNode): Parser.SyntaxNode | null {
-  return node.children.find((c) => c.type === "identifier") ?? null;
-}
-
 function findStringChild(node: Parser.SyntaxNode): Parser.SyntaxNode | null {
   return node.children.find((c) => c.type === "string") ?? null;
 }
