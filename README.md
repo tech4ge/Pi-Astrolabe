@@ -137,3 +137,8 @@ docs/adr/              Architecture decision records
 ## License
 
 MIT
+
+---
+
+Built and used in production by [Tech4ge](https://tech4ge.au) — managed agentic systems for Australian mid-market businesses. We run our own company on these tools.
+
